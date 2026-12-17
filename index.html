@@ -1,0 +1,365 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="robots" content="noindex,nofollow">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="일기장">
+<meta name="theme-color" content="#f6f2ea">
+<link rel="apple-touch-icon" href="icon-180.png">
+<link rel="manifest" href="manifest.webmanifest">
+<title>일기장</title>
+<style>
+*{box-sizing:border-box;margin:0;padding:0}
+[hidden]{display:none!important}
+body{background:#f6f2ea;color:#2f2a28;font-family:-apple-system,"Apple SD Gothic Neo",sans-serif;-webkit-text-size-adjust:100%}
+button,input,textarea{font:inherit;color:inherit;background:none;border:0}
+button{cursor:pointer;min-height:44px;-webkit-tap-highlight-color:transparent}
+textarea,input{width:100%;outline:none}
+textarea{resize:none;font-size:17px;line-height:1.8;overflow:hidden;display:block}
+::placeholder{color:#bbb2a8}
+:focus-visible:not(textarea):not(input){outline:2px solid #8a6f73;outline-offset:2px}
+h1{font-size:19px;outline:none}
+.wrap{max-width:560px;margin:0 auto;padding:calc(env(safe-area-inset-top) + 20px) 22px calc(env(safe-area-inset-bottom) + 96px)}
+.top{display:flex;justify-content:space-between;align-items:center;gap:10px;min-height:44px}
+.date{position:relative;font-size:19px;font-weight:700}
+.date input{position:absolute;inset:0;opacity:0;font-size:16px}
+.small{font-size:12px;color:#9a918a}
+.label{font-size:12px;color:#8a6f73;margin:22px 0 8px}
+#body{min-height:42vh}
+.rule{border-top:1px solid #ddd5c9;margin-top:18px}
+#source{font-size:16px;margin-top:10px;min-height:32px}
+.acts{display:flex;gap:22px;margin-top:22px;font-size:14px;color:#8a6f73}
+nav{position:fixed;left:0;right:0;bottom:0;display:flex;background:#f6f2ea;border-top:1px solid #ddd5c9;padding-bottom:env(safe-area-inset-bottom)}
+nav button{flex:1;min-height:60px;color:#a59c94;font-size:15px}
+nav button.on{color:#2f2a28;font-weight:700}
+.card,.row{display:block;width:100%;text-align:left;border-top:1px solid #ddd5c9;padding:16px 0}
+.card p{font-size:15px;line-height:1.75;margin-top:6px;white-space:pre-wrap;display:-webkit-box;-webkit-line-clamp:4;-webkit-box-orient:vertical;overflow:hidden}
+.when{font-size:12px;color:#8a6f73}
+.row{display:flex;gap:14px;align-items:center}
+.row span:nth-child(2){flex:1;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-size:15px}
+.years{display:flex;gap:18px;margin:8px 0 6px;flex-wrap:wrap}
+.years button{color:#a59c94}.years button.on{color:#2f2a28;font-weight:700}
+.empty{color:#9a918a;font-size:14px;padding:24px 0}
+#read{position:fixed;inset:0;background:#f6f2ea;overflow:auto;z-index:2}
+#readLine{margin-top:0!important}#readMeta{margin-top:24px}
+#read .text{font-size:16px;line-height:1.9;white-space:pre-wrap;margin-top:18px;overflow-wrap:anywhere}
+#lock{max-width:320px;margin:0 auto;padding:30vh 22px 0;text-align:center}
+#lock input{border-bottom:1px solid #ddd5c9;text-align:center;font-size:18px;min-height:48px;margin-top:14px}
+#lock button{margin-top:22px;border:1px solid #2f2a28;border-radius:24px;padding:0 34px}
+#lockMsg{margin-top:14px;min-height:18px}
+@media (min-width:900px){
+  .wrap{max-width:1080px}
+  #cols.both{display:grid;grid-template-columns:1.2fr 1fr;gap:64px;align-items:start}
+  #cols.both>#write,#cols.both>#memory{display:block!important}
+  nav button[data-tab=memory]{display:none}
+  nav button{min-height:52px}
+  #read .wrap{max-width:640px}
+}
+</style>
+</head>
+<body>
+
+<form id="lock" hidden>
+  <h1>일기장</h1>
+  <input id="pw" type="password" placeholder="비밀번호" autocomplete="current-password">
+  <input id="pw2" type="password" placeholder="한 번 더" autocomplete="new-password" hidden>
+  <button id="lockGo" type="submit">열기</button>
+  <p id="lockMsg" class="small"></p>
+</form>
+
+<main id="app" class="wrap" hidden>
+  <div id="cols">
+    <section id="write">
+      <div class="top">
+        <label class="date"><span id="dateText"></span><input id="date" type="date" aria-label="날짜 바꾸기"></label>
+        <span id="state" class="small" role="status"></span>
+      </div>
+      <p class="label">일기</p>
+      <textarea id="body" placeholder="여기에 바로 씁니다" aria-label="일기"></textarea>
+      <div class="rule"></div>
+      <p class="label">오늘의 문장</p>
+      <textarea id="line" rows="1" placeholder="한 문장" aria-label="오늘의 문장"></textarea>
+      <input id="source" type="text" placeholder="출처 (안 써도 됨)" aria-label="출처">
+      <div class="acts">
+        <button type="button" id="newOne">새 글</button>
+        <button type="button" id="today">오늘로</button>
+      </div>
+    </section>
+    <section id="memory">
+      <div class="top"><h1>이맘때의 나</h1></div>
+      <div id="memList"></div>
+    </section>
+    <section id="all">
+      <div class="top"><h1>모아보기</h1></div>
+      <div class="years" id="years"></div>
+      <div id="list"></div>
+    </section>
+  </div>
+  <nav>
+    <button type="button" data-tab="write">쓰기</button>
+    <button type="button" data-tab="memory">기억</button>
+    <button type="button" data-tab="all">모아보기</button>
+  </nav>
+</main>
+
+<div id="read" hidden>
+  <div class="wrap">
+    <div class="top"><h1 id="readDate" tabindex="-1">글</h1><button type="button" id="close">닫기</button></div>
+    <div class="text" id="readBody"></div>
+    <div id="readLineBox"><p class="label">오늘의 문장</p><div class="text" id="readLine"></div><p class="small" id="readSource"></p></div>
+    <p class="small" id="readMeta"></p>
+    <div class="acts"><button type="button" id="edit">고치기</button><button type="button" id="del">지우기</button></div>
+  </div>
+</div>
+
+<script src="core.js"></script>
+<script>
+const API = 'https://script.google.com/macros/s/AKfycbydUIIIWL4uZlUAP0AtBNlLmQh72SxoAJfM418M08_r-QE6cagDKtIiBPu66bA66RT2og/exec';
+const $ = (s) => document.querySelector(s);
+const read = (k, d) => { try { return JSON.parse(localStorage.getItem(k)) ?? d; } catch (e) { return d; } };
+const store = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); return true; } catch (e) { return false; } };
+
+let token = read('diary-token', '');
+let cache = read('diary-cache', []);
+let pending = read('diary-pending', {});
+let cur = null;      // 쓰기 화면의 글
+let chosen = false;  // 사용자가 직접 고른 글(새 글·지난 글)이면 오늘 글로 바꿔치지 않는다
+let tab = 'write', year = '', reading = null, timer = 0;
+
+const today = () => Core.diaryDate(new Date());
+const entries = () => Core.merge(cache, pending);
+const blank = (date) => ({
+  id: (crypto.randomUUID ? crypto.randomUUID() : Date.now().toString(36) + Math.random().toString(36).slice(2)),
+  date, body: '', line: '', source: '', rev: '', made: String(Date.now()), from: ''
+});
+const filled = (e) => !!(e.body.trim() || e.line.trim() || e.source.trim());
+// 그날 글이 여러 편이면 가장 최근에 고친 것
+const ofDay = (date) => entries().filter((e) => e.date === date).sort((a, b) => Number(b.rev) - Number(a.rev))[0];
+const dots = (d) => d.replace(/-/g, '.');
+const long = (d) => {
+  const [y, m, day] = d.split('-').map(Number);
+  const w = '일월화수목금토'[new Date(y, m - 1, day).getDay()];
+  return (y === new Date().getFullYear() ? '' : y + '년 ') + m + '월 ' + day + '일 ' + w + '요일';
+};
+const el = (tag, cls, text) => { const n = document.createElement(tag); if (cls) n.className = cls; if (text != null) n.textContent = text; return n; };
+
+async function call(q) {
+  const stop = new AbortController();
+  const t = setTimeout(() => stop.abort(), 45000);
+  let res;
+  try {
+    const r = await fetch(API, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify(q), signal: stop.signal });
+    res = await r.json();
+  } catch (e) { throw Object.assign(new Error('연결 안 됨'), { code: 'net' }); }
+  finally { clearTimeout(t); }
+  if (!res.ok) throw Object.assign(new Error(res.error), { code: res.code });
+  return res.data;
+}
+
+// 보내기와 받기는 한 줄로 세워서 서로 엇갈리지 않게 한다
+let chain = Promise.resolve();
+const queue = (f) => (chain = chain.then(f).catch(onError));
+
+function setState(text) { $('#state').textContent = text; }
+function onError(e) {
+  if (e.code === 'auth') { token = ''; store('diary-token', ''); showLock(); return; }
+  setState(e.code === 'net' ? '이 휴대폰에만 있음' : e.message);
+}
+const putCache = (entry) => { cache = cache.filter((x) => x.id !== entry.id).concat(entry); };
+
+async function sync() {
+  if (!token) return;
+  let error = null, copied = false;
+  for (const id of Object.keys(pending)) {
+    const sent = pending[id] && { ...pending[id] };
+    if (!sent) continue;
+    setState('저장 중');
+    try {
+      if (sent.deleted) {
+        await call({ action: 'del', token, id, rev: sent.rev });
+        cache = cache.filter((x) => x.id !== id);
+        if (pending[id] && pending[id].deleted) delete pending[id];
+      } else {
+        const res = await call({ action: 'save', token, entry: sent });
+        pending = Core.settle(pending, sent, res);
+        putCache(res.entry);
+        if (cur.id === id) { cur.id = res.entry.id; cur.rev = res.entry.rev; }
+        copied = copied || res.copied;
+      }
+    } catch (e) {
+      error = e;
+      if (e.code === 'auth' || e.code === 'net') break;
+    }
+    store('diary-cache', cache); store('diary-pending', pending);
+  }
+  if (error) throw error;
+  setState(Object.keys(pending).length ? '저장 중' : '저장됨');
+  renderLists();
+  if (Object.keys(pending).length) later();
+  if (copied) { setState('다른 기기 글과 둘 다 남겼어요'); queue(refresh); }
+}
+const later = () => { clearTimeout(timer); timer = setTimeout(() => queue(sync), 1500); };
+
+async function refresh() {
+  if (!token) return;
+  await sync();
+  cache = (await call({ action: 'load', token })).entries;
+  store('diary-cache', cache);
+  if (!pending[cur.id]) {
+    const found = entries().find((e) => e.id === cur.id);
+    // 보고 있던 글이 있으면 그대로, 없을 때만 오늘 글을 연다
+    const next = found || (chosen ? null : ofDay(today()));
+    if (next) open(next, chosen);
+  }
+  renderLists();
+}
+
+function open(entry, byHand) {
+  cur = { ...entry };
+  chosen = !!byHand;
+  $('#body').value = cur.body; $('#line').value = cur.line; $('#source').value = cur.source;
+  setState(pending[cur.id] ? '이 휴대폰에만 있음' : cur.rev ? '저장됨' : '');
+  renderTop(); grow();
+}
+const openToday = () => open(ofDay(today()) || blank(today()), false);
+
+function renderTop() {
+  $('#dateText').textContent = long(cur.date);
+  $('#date').value = cur.date;
+  $('#newOne').hidden = !filled(cur);
+  $('#today').hidden = cur.date === today();
+}
+function grow() {
+  const y = window.scrollY;
+  for (const t of [$('#body'), $('#line')]) { t.style.height = 'auto'; t.style.height = t.scrollHeight + 'px'; }
+  window.scrollTo(0, y);
+}
+
+// 칠 때마다 휴대폰에 먼저 담는다
+function changed() {
+  cur.body = $('#body').value; cur.line = $('#line').value; cur.source = $('#source').value;
+  if (filled(cur)) pending[cur.id] = { ...cur };
+  else delete pending[cur.id]; // 다 비운 글은 보내지 않는다
+  const kept = store('diary-pending', pending);
+  setState(!kept ? '휴대폰 저장 공간이 없어요' : filled(cur) ? '저장 중' : '');
+  renderTop(); grow(); later();
+}
+
+function renderLists() {
+  const all = entries();
+  const mem = Core.memories(all, today());
+  $('#memList').replaceChildren(...(mem.length ? mem.map((e) => {
+    const b = el('button', 'card'); b.type = 'button';
+    b.append(el('span', 'when', dots(e.date)), el('p', '', e.body || e.line));
+    b.onclick = () => show(e.id);
+    return b;
+  }) : [el('p', 'empty', '이맘때 쓴 글이 없어요')]));
+
+  const years = [...new Set(all.map((e) => e.date.slice(0, 4)))];
+  if (!years.includes(year)) year = years[0] || '';
+  $('#years').replaceChildren(...years.map((y) => {
+    const b = el('button', y === year ? 'on' : '', y); b.type = 'button';
+    b.onclick = () => { year = y; renderLists(); };
+    return b;
+  }));
+  const rows = all.filter((e) => e.date.startsWith(year));
+  $('#list').replaceChildren(...(rows.length ? rows.map((e) => {
+    const b = el('button', 'row'); b.type = 'button';
+    b.append(el('span', 'when', dots(e.date).slice(5)), el('span', '', (e.body || e.line).split('\n')[0]), el('span', 'small', (e.body.length || e.line.length) + '자'));
+    b.onclick = () => show(e.id);
+    return b;
+  }) : [el('p', 'empty', '아직 쓴 글이 없어요')]));
+}
+
+function show(id) {
+  reading = entries().find((e) => e.id === id);
+  if (!reading) return;
+  $('#readDate').textContent = dots(reading.date);
+  $('#readBody').textContent = reading.body;
+  $('#readLineBox').hidden = !(reading.line || reading.source);
+  $('#readLine').textContent = reading.line;
+  $('#readSource').textContent = reading.source;
+  $('#readMeta').textContent = reading.body.length + '자' + (reading.from ? ' · ' + reading.from + '에서 옮김' : '');
+  $('#read').hidden = false; $('#app').hidden = true;
+  window.scrollTo(0, 0); $('#read').scrollTop = 0; $('#readDate').focus();
+}
+function hide() { $('#read').hidden = true; $('#app').hidden = false; reading = null; }
+
+function go(next) {
+  tab = next;
+  $('#cols').className = tab === 'all' ? '' : 'both';
+  for (const s of ['write', 'memory', 'all']) $('#' + s).hidden = s !== tab;
+  document.querySelectorAll('nav button').forEach((b) => b.classList.toggle('on', b.dataset.tab === tab));
+  if (tab !== 'all') grow();
+  renderLists(); window.scrollTo(0, 0);
+}
+
+async function showLock() {
+  $('#app').hidden = true; $('#read').hidden = true; $('#lock').hidden = false;
+  try {
+    const set = (await call({ action: 'status' })).set;
+    $('#pw2').hidden = set;
+    $('#pw').placeholder = set ? '비밀번호' : '새 비밀번호 (4자 이상)';
+    $('#pw').autocomplete = set ? 'current-password' : 'new-password';
+    $('#lockMsg').textContent = '';
+  } catch (e) { $('#lockMsg').textContent = '연결 안 됨. 잠시 뒤에 다시 열어 주세요'; }
+}
+$('#lock').onsubmit = async (ev) => {
+  ev.preventDefault();
+  const first = !$('#pw2').hidden, password = $('#pw').value;
+  if (first && password !== $('#pw2').value) { $('#lockMsg').textContent = '두 칸이 서로 달라요'; return; }
+  $('#lockGo').disabled = true; $('#lockMsg').textContent = '여는 중';
+  try {
+    token = (await call({ action: first ? 'setPassword' : 'login', password })).token;
+    store('diary-token', token);
+    $('#pw').value = $('#pw2').value = '';
+    start();
+  } catch (e) { $('#lockMsg').textContent = e.message; }
+  $('#lockGo').disabled = false;
+};
+
+function start() {
+  $('#lock').hidden = true; $('#app').hidden = false;
+  go('write');
+  if (cur && pending[cur.id]) open(cur, chosen); else openToday();
+  queue(refresh);
+}
+
+for (const id of ['body', 'line', 'source']) $('#' + id).addEventListener('input', changed);
+$('#date').onchange = () => {
+  const date = $('#date').value;
+  if (!date) return renderTop();
+  const other = ofDay(date);
+  if (!filled(cur)) return open(other || blank(date), true); // 빈 칸이면 그날 글을 연다
+  cur.date = date; chosen = true; changed();
+};
+$('#newOne').onclick = () => { open(blank(cur.date), true); $('#body').focus(); };
+$('#today').onclick = openToday;
+$('#close').onclick = hide;
+$('#edit').onclick = () => { const e = reading; hide(); open(e, true); go('write'); };
+$('#del').onclick = () => {
+  if (!confirm(dots(reading.date) + ' 글을 지울까요?')) return;
+  const { id, rev } = reading;
+  pending[id] = { id, rev, deleted: true };
+  store('diary-pending', pending);
+  if (cur.id === id) openToday();
+  hide(); renderLists(); queue(sync);
+};
+document.querySelectorAll('nav button').forEach((b) => (b.onclick = () => go(b.dataset.tab)));
+
+addEventListener('online', () => queue(sync));
+document.addEventListener('visibilitychange', () => {
+  if (!token || !cur) return;
+  if (document.visibilityState === 'hidden') { queue(sync); return; }
+  if (!chosen && cur.date !== today()) openToday(); // 밤을 넘겨 다시 열었을 때
+  queue(refresh);
+});
+setInterval(() => { if (Object.keys(pending).length) queue(sync); }, 30000);
+
+if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => {});
+if (token) start(); else showLock();
+</script>
+</body>
+</html>
